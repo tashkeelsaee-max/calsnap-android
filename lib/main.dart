@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'food_scanner_screen.dart';
+import 'barcode_scanner_screen.dart';
 
 const Color green = Color(0xFF16A477);
 const Color dark = Color(0xFF172B25);
@@ -517,16 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return 2200;
   }
 
-  Future<void> openScanner() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const FoodScannerScreen(),
-      ),
-    );
-
-    if (result == null || !mounted) return;
-
+  Future<void> addMealToDiary(Map<String, dynamic> result) async {
     final meal = Map<String, dynamic>.from(result);
     meal['logged_at'] ??= DateTime.now().toIso8601String();
 
@@ -537,6 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await saveMeals();
 
     if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -544,6 +537,30 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> openScanner() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const FoodScannerScreen(),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+    await addMealToDiary(result);
+  }
+
+  Future<void> openBarcodeScanner() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const BarcodeScannerScreen(),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+    await addMealToDiary(result);
   }
 
   Future<void> deleteMeal(int index) async {
@@ -747,17 +764,35 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 7),
               const Text(
-                'Take a food photo and discover its calories.',
+                'Choose how you want to track your food.',
                 style: TextStyle(color: Colors.white70),
               ),
               const SizedBox(height: 17),
-              ElevatedButton.icon(
-                onPressed: openScanner,
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Scan Food'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: green,
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: openScanner,
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('AI Photo Scanner'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: green,
+                    padding: const EdgeInsets.all(14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: openBarcodeScanner,
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text('Scan Product Barcode'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white),
+                    padding: const EdgeInsets.all(14),
+                  ),
                 ),
               ),
             ],
