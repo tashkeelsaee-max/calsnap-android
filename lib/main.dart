@@ -1,17 +1,20 @@
-
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'food_scanner_screen.dart';
 import 'barcode_scanner_screen.dart';
 import 'offline_food_screen.dart';
 
-const Color green = Color(0xFF16A477);
-const Color dark = Color(0xFF172B25);
-const Color lightGreen = Color(0xFFE9F7F1);
-const Color background = Color(0xFFF7FAF8);
+const Color green = Color(0xFF19A77A);
+const Color mint = Color(0xFF75E5B0);
+const Color dark = Color(0xFF102A21);
+const Color background = Color(0xFFF5F9F6);
+const Color lightGreen = Color(0xFFE8F5ED);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,6 +107,10 @@ class _StartScreenState extends State<StartScreen> {
   }
 }
 
+// ------------------------------------------------------------
+// PROFILE FORM
+// ------------------------------------------------------------
+
 class ProfileForm extends StatefulWidget {
   final Function(Map<String, dynamic>) onSave;
   final Map<String, dynamic>? existing;
@@ -171,9 +178,9 @@ class _ProfileFormState extends State<ProfileForm> {
     super.dispose();
   }
 
-  void message(String text) {
+  void message(String value) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
+      SnackBar(content: Text(value)),
     );
   }
 
@@ -185,7 +192,7 @@ class _ProfileFormState extends State<ProfileForm> {
     bool required = false,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 15),
+      padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
         controller: controller,
         keyboardType: keyboard,
@@ -195,7 +202,7 @@ class _ProfileFormState extends State<ProfileForm> {
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide.none,
           ),
         ),
@@ -216,7 +223,7 @@ class _ProfileFormState extends State<ProfileForm> {
     Function(String) onChanged,
   ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 15),
+      padding: const EdgeInsets.only(bottom: 14),
       child: DropdownButtonFormField<String>(
         initialValue: value,
         decoration: InputDecoration(
@@ -224,7 +231,7 @@ class _ProfileFormState extends State<ProfileForm> {
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide.none,
           ),
         ),
@@ -317,7 +324,7 @@ class _ProfileFormState extends State<ProfileForm> {
             ),
             const SizedBox(height: 7),
             const Text(
-              'Tell us about yourself to personalize your health journey.',
+              'Personalize your health and nutrition journey.',
               style: TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 25),
@@ -327,12 +334,8 @@ class _ProfileFormState extends State<ProfileForm> {
             ),
             const SizedBox(height: 13),
             field('Full Name', name, required: true),
-            field(
-              'Age',
-              age,
-              keyboard: TextInputType.number,
-              required: true,
-            ),
+            field('Age', age,
+                keyboard: TextInputType.number, required: true),
             dropdown(
               'Gender',
               gender,
@@ -398,15 +401,15 @@ class _ProfileFormState extends State<ProfileForm> {
               'HEALTH INFORMATION',
               style: TextStyle(color: green, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             const Text(
               'Optional. Only enter information you are comfortable storing on this device.',
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
             const SizedBox(height: 13),
-            field('Food Allergies', allergies, hint: 'Example: Peanuts, milk'),
-            field('Medical Conditions', medical, hint: 'Optional'),
-            field('Other Health Notes', otherNotes, hint: 'Optional'),
+            field('Food Allergies', allergies),
+            field('Medical Conditions', medical),
+            field('Other Health Notes', otherNotes),
             const SizedBox(height: 10),
             SizedBox(
               height: 54,
@@ -440,6 +443,10 @@ class _ProfileFormState extends State<ProfileForm> {
   }
 }
 
+// ------------------------------------------------------------
+// HOME SCREEN
+// ------------------------------------------------------------
+
 class HomeScreen extends StatefulWidget {
   final Map<String, dynamic> profile;
   final VoidCallback onLogout;
@@ -456,15 +463,31 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   int selectedTab = 0;
   List<Map<String, dynamic>> meals = [];
   bool diaryLoading = true;
 
+  late final AnimationController tickerController;
+  final ImagePicker imagePicker = ImagePicker();
+
   @override
   void initState() {
     super.initState();
+
+    tickerController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 22),
+    )..repeat();
+
     loadMeals();
+  }
+
+  @override
+  void dispose() {
+    tickerController.dispose();
+    super.dispose();
   }
 
   Future<void> loadMeals() async {
@@ -509,16 +532,13 @@ class _HomeScreenState extends State<HomeScreen> {
         date.day == now.day;
   }
 
-  int get consumedCalories {
-    return meals
-        .where(isToday)
-        .fold(0, (sum, meal) => sum + number(meal['calories_kcal']));
-  }
+  int get consumedCalories => meals
+      .where(isToday)
+      .fold(0, (sum, meal) => sum + number(meal['calories_kcal']));
 
   int get dailyGoal {
-    final goal = widget.profile['goal'];
-    if (goal == 'Lose weight') return 1800;
-    if (goal == 'Gain weight') return 2500;
+    if (widget.profile['goal'] == 'Lose weight') return 1800;
+    if (widget.profile['goal'] == 'Gain weight') return 2500;
     return 2200;
   }
 
@@ -526,19 +546,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final meal = Map<String, dynamic>.from(result);
     meal['logged_at'] ??= DateTime.now().toIso8601String();
 
-    setState(() {
-      meals.insert(0, meal);
-    });
-
+    setState(() => meals.insert(0, meal));
     await saveMeals();
 
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          '${meal['food_name'] ?? 'Food'} added to your diary!',
-        ),
+        content: Text('${meal['food_name'] ?? 'Food'} added to your diary!'),
       ),
     );
   }
@@ -546,11 +561,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> openScanner() async {
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const FoodScannerScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const FoodScannerScreen()),
     );
-
     if (result == null || !mounted) return;
     await addMealToDiary(result);
   }
@@ -558,24 +570,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> openBarcodeScanner() async {
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const BarcodeScannerScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
     );
-
     if (result == null || !mounted) return;
     await addMealToDiary(result);
   }
 
-  // Third scanner: Offline Food Database.
   Future<void> openOfflineFood() async {
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const OfflineFoodScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const OfflineFoodScreen()),
     );
-
     if (result == null || !mounted) return;
     await addMealToDiary(result);
   }
@@ -585,9 +590,59 @@ class _HomeScreenState extends State<HomeScreen> {
     await saveMeals();
   }
 
+  Future<void> chooseProfilePhoto() async {
+    try {
+      final picked = await imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1000,
+      );
+
+      if (picked == null || !mounted) return;
+
+      final updated = Map<String, dynamic>.from(widget.profile);
+      updated['photoPath'] = picked.path;
+
+      await widget.onSaveProfile(updated);
+      setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      message('Could not select photo: $e');
+    }
+  }
+
+  Future<void> removeProfilePhoto() async {
+    final updated = Map<String, dynamic>.from(widget.profile);
+    updated.remove('photoPath');
+    await widget.onSaveProfile(updated);
+    if (mounted) setState(() {});
+  }
+
   void message(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(text)),
+    );
+  }
+
+  void showPremium() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PremiumScreen()),
+    );
+  }
+
+  Widget profileAvatar({double radius = 23}) {
+    final path = widget.profile['photoPath']?.toString();
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: lightGreen,
+      backgroundImage: path != null && File(path).existsSync()
+          ? FileImage(File(path))
+          : null,
+      child: path == null || !File(path).existsSync()
+          ? Icon(Icons.person, color: green, size: radius * 1.15)
+          : null,
     );
   }
 
@@ -637,69 +692,192 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ----------------------------------------------------------
+  // CONTINUOUSLY MOVING FOOD CATEGORY TICKER
+  // ----------------------------------------------------------
+
+  Widget foodTicker() {
+    const items = [
+      '🍕  Pizza',
+      '🍚  Rice & Meals',
+      '🥑  Healthy Bowls',
+      '🥗  Fresh Salads',
+      '🍲  Soups',
+      '🍓  Fruits',
+      '🥚  Protein Foods',
+    ];
+
+    return ClipRect(
+      child: SizedBox(
+        height: 66,
+        child: AnimatedBuilder(
+          animation: tickerController,
+          builder: (context, child) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final offset = tickerController.value * width;
+
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: -offset,
+                      top: 0,
+                      bottom: 0,
+                      child: Row(
+                        children: [
+                          ...items.map((item) => tickerChip(item)),
+                          ...items.map((item) => tickerChip(item)),
+                          ...items.map((item) => tickerChip(item)),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget tickerChip(String label) {
+    return Container(
+      margin: const EdgeInsets.only(right: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF18382B),
+        border: Border.all(color: const Color(0xFF315D47)),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  // ----------------------------------------------------------
+  // HOME PAGE
+  // ----------------------------------------------------------
+
   Widget homePage() {
     final progress = (consumedCalories / dailyGoal).clamp(0.0, 1.0);
+    final remaining = (dailyGoal - consumedCalories).clamp(0, dailyGoal);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 15, 20, 25),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
       children: [
         Row(
           children: [
-            const Icon(Icons.eco_rounded, color: green, size: 38),
+            Container(
+              width: 43,
+              height: 43,
+              decoration: BoxDecoration(
+                color: lightGreen,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.eco_rounded, color: green, size: 28),
+            ),
             const SizedBox(width: 10),
             const Text(
               'CalSnap',
               style: TextStyle(
-                fontSize: 24,
+                fontSize: 25,
                 fontWeight: FontWeight.w900,
                 color: dark,
+                letterSpacing: -0.8,
               ),
             ),
             const Spacer(),
             IconButton(
-              onPressed: () => message('No new notifications'),
-              icon: const Icon(Icons.notifications_none),
+              onPressed: () => message('You are all caught up!'),
+              icon: const Icon(Icons.notifications_none_rounded, color: dark),
             ),
-            const CircleAvatar(
-              backgroundColor: lightGreen,
-              child: Icon(Icons.person, color: green),
+            GestureDetector(
+              onTap: () => setState(() => selectedTab = 3),
+              child: profileAvatar(radius: 22),
             ),
           ],
         ),
+
         const SizedBox(height: 25),
+
         Text(
-          'Hello, ${widget.profile['name']}!',
+          'Hello, ${widget.profile['name']} 👋',
           style: const TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
+            fontSize: 27,
+            fontWeight: FontWeight.w800,
             color: dark,
+            letterSpacing: -0.7,
           ),
         ),
         const SizedBox(height: 5),
         const Text(
-          'Track your meals and reach your goals.',
-          style: TextStyle(color: Colors.grey),
+          'Make every bite count.',
+          style: TextStyle(color: Colors.grey, fontSize: 15),
         ),
+
         const SizedBox(height: 22),
+
+        // PREMIUM DAILY OVERVIEW CARD
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(21),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(23),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF173D2E), Color(0xFF10271E)],
+            ),
+            borderRadius: BorderRadius.circular(27),
+            boxShadow: [
+              BoxShadow(
+                color: dark.withValues(alpha: 0.12),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.local_fire_department, color: Colors.deepOrange),
-                  SizedBox(width: 8),
-                  Text(
-                    'Daily Calories',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 17,
-                      color: dark,
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'DAILY OVERVIEW',
+                          style: TextStyle(
+                            color: mint,
+                            fontSize: 11,
+                            letterSpacing: 2,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Your calorie budget',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => selectedTab = 3),
+                    child: const Text(
+                      'My goals',
+                      style: TextStyle(color: mint),
                     ),
                   ),
                 ],
@@ -707,160 +885,261 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
               Row(
                 children: [
-                  Text(
-                    '$consumedCalories',
-                    style: const TextStyle(
-                      fontSize: 35,
-                      fontWeight: FontWeight.w900,
-                      color: dark,
+                  SizedBox(
+                    width: 125,
+                    height: 125,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          height: 120,
+                          child: CircularProgressIndicator(
+                            value: progress.toDouble(),
+                            strokeWidth: 10,
+                            backgroundColor: Colors.white12,
+                            valueColor:
+                                const AlwaysStoppedAnimation(mint),
+                          ),
+                        ),
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '$remaining',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 27,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const Text(
+                              'kcal left',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'kcal eaten',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${(dailyGoal - consumedCalories).clamp(0, dailyGoal)} left',
-                    style: const TextStyle(
-                      color: green,
-                      fontWeight: FontWeight.bold,
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$consumedCalories',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const Text(
+                          'Calories consumed',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                        const SizedBox(height: 9),
+                        Text(
+                          'Daily goal: $dailyGoal kcal',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: LinearProgressIndicator(
+                            value: progress.toDouble(),
+                            minHeight: 8,
+                            backgroundColor: Colors.white12,
+                            valueColor:
+                                const AlwaysStoppedAnimation(mint),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 13),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: LinearProgressIndicator(
-                  value: progress.toDouble(),
-                  minHeight: 10,
-                  backgroundColor: lightGreen,
-                  valueColor: const AlwaysStoppedAnimation(green),
-                ),
+              const SizedBox(height: 21),
+              Row(
+                children: [
+                  macroCard('Protein', todayMacro('protein_g'), 'g'),
+                  const SizedBox(width: 9),
+                  macroCard('Carbs', todayMacro('carbs_g'), 'g'),
+                  const SizedBox(width: 9),
+                  macroCard('Fat', todayMacro('fat_g'), 'g'),
+                ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Daily goal: $dailyGoal kcal',
-                style: const TextStyle(color: Colors.grey),
-              ),
-              if (diaryLoading)
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: LinearProgressIndicator(),
-                ),
             ],
           ),
         ),
-        const SizedBox(height: 25),
-        const Text(
-          'Scan Your Food',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: dark,
-          ),
-        ),
-        const SizedBox(height: 12),
+
+        const SizedBox(height: 20),
+
+        // MOVING CATEGORY LINE
+        foodTicker(),
+
+        const SizedBox(height: 19),
+
+        // SCANNER SECTION
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF173D30), green],
-            ),
-            borderRadius: BorderRadius.circular(23),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFE5EEE8)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Know what you eat.',
+                'YOUR FOOD, UNDERSTOOD',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 21,
+                  color: green,
+                  fontSize: 11,
+                  letterSpacing: 1.7,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 7),
               const Text(
-                'Choose how you want to track your food.',
-                style: TextStyle(color: Colors.white70),
-              ),
-              const SizedBox(height: 17),
-
-              // AI PHOTO SCANNER
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: openScanner,
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('AI Photo Scanner'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: green,
-                    padding: const EdgeInsets.all(14),
-                  ),
+                'What are you eating today?',
+                style: TextStyle(
+                  color: dark,
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 10),
-
-              // BARCODE SCANNER
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: openBarcodeScanner,
-                  icon: const Icon(Icons.qr_code_scanner),
-                  label: const Text('Scan Product Barcode'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white),
-                    padding: const EdgeInsets.all(14),
-                  ),
-                ),
+              const SizedBox(height: 6),
+              const Text(
+                'Track your meals in seconds with smart food tools.',
+                style: TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+              const SizedBox(height: 18),
+              scannerButton(
+                'AI Photo Scanner',
+                'Estimate food nutrition from a photo',
+                Icons.camera_alt_outlined,
+                openScanner,
+                filled: true,
               ),
               const SizedBox(height: 10),
-
-              // OFFLINE FOOD DATABASE
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: openOfflineFood,
-                  icon: const Icon(Icons.restaurant_menu),
-                  label: const Text('Offline Food Database'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white),
-                    padding: const EdgeInsets.all(14),
-                  ),
-                ),
+              scannerButton(
+                'Scan Product Barcode',
+                'Check packaged food nutrition',
+                Icons.qr_code_scanner_rounded,
+                openBarcodeScanner,
+              ),
+              const SizedBox(height: 10),
+              scannerButton(
+                'Offline Food Database',
+                'Browse common foods anytime',
+                Icons.restaurant_menu_rounded,
+                openOfflineFood,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 25),
-        const Text(
-          'Your Health Snapshot',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-            color: dark,
+
+        const SizedBox(height: 20),
+
+        // PREMIUM UPGRADE CARD
+        GestureDetector(
+          onTap: showPremium,
+          child: Container(
+            padding: const EdgeInsets.all(21),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF193C2D), Color(0xFF285D43)],
+              ),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 49,
+                  height: 49,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Icon(
+                    Icons.workspace_premium_rounded,
+                    color: mint,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Meet CalSnap Premium',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Unlock more ways to reach your goals.',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_ios,
+                    color: mint, size: 17),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
+
+        const SizedBox(height: 23),
+
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Your health snapshot',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: dark,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() => selectedTab = 2),
+              child: const Text('View progress'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: infoCard(
-                'Current Weight',
+                'Current weight',
                 '${widget.profile['weight']} kg',
                 Icons.monitor_weight_outlined,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 11),
             Expanded(
               child: infoCard(
-                'Target Weight',
+                'Target weight',
                 '${widget.profile['targetWeight']} kg',
                 Icons.flag_outlined,
               ),
@@ -870,6 +1149,113 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
   }
+
+  double todayMacro(String key) {
+    return meals
+        .where(isToday)
+        .fold<double>(0, (sum, meal) => sum + decimal(meal[key]));
+  }
+
+  Widget macroCard(String title, double value, String unit) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Column(
+          children: [
+            Text(
+              '${value.toStringAsFixed(0)}$unit',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget scannerButton(
+    String title,
+    String subtitle,
+    IconData icon,
+    VoidCallback onTap, {
+    bool filled = false,
+  }) {
+    return Material(
+      color: filled ? green : background,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(17),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Row(
+            children: [
+              Container(
+                width: 41,
+                height: 41,
+                decoration: BoxDecoration(
+                  color: filled ? Colors.white24 : lightGreen,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  icon,
+                  color: filled ? Colors.white : green,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: filled ? Colors.white : dark,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: filled ? Colors.white70 : Colors.grey,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 15,
+                color: filled ? Colors.white : green,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ----------------------------------------------------------
+  // HISTORY
+  // ----------------------------------------------------------
 
   Widget historyPage() {
     if (diaryLoading) {
@@ -961,6 +1347,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ----------------------------------------------------------
+  // PROGRESS
+  // ----------------------------------------------------------
+
   Widget progressPage() {
     final todayMeals = meals.where(isToday).toList();
 
@@ -968,12 +1358,10 @@ class _HomeScreenState extends State<HomeScreen> {
       0,
       (sum, meal) => sum + decimal(meal['protein_g']),
     );
-
     final carbs = todayMeals.fold<double>(
       0,
       (sum, meal) => sum + decimal(meal['carbs_g']),
     );
-
     final fat = todayMeals.fold<double>(
       0,
       (sum, meal) => sum + decimal(meal['fat_g']),
@@ -991,58 +1379,42 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 20),
-        infoCard(
-          'Calories Today',
-          '$consumedCalories kcal',
-          Icons.local_fire_department,
-        ),
+        infoCard('Calories Today', '$consumedCalories kcal',
+            Icons.local_fire_department),
         const SizedBox(height: 12),
-        infoCard(
-          'Protein Today',
-          '${protein.toStringAsFixed(1)} g',
-          Icons.fitness_center,
-        ),
+        infoCard('Protein Today', '${protein.toStringAsFixed(1)} g',
+            Icons.fitness_center),
         const SizedBox(height: 12),
-        infoCard(
-          'Carbs Today',
-          '${carbs.toStringAsFixed(1)} g',
-          Icons.grain,
-        ),
+        infoCard('Carbs Today', '${carbs.toStringAsFixed(1)} g',
+            Icons.grain),
         const SizedBox(height: 12),
-        infoCard(
-          'Fat Today',
-          '${fat.toStringAsFixed(1)} g',
-          Icons.water_drop_outlined,
-        ),
+        infoCard('Fat Today', '${fat.toStringAsFixed(1)} g',
+            Icons.water_drop_outlined),
         const SizedBox(height: 12),
-        infoCard(
-          'Current Weight',
-          '${widget.profile['weight']} kg',
-          Icons.monitor_weight_outlined,
-        ),
+        infoCard('Current Weight', '${widget.profile['weight']} kg',
+            Icons.monitor_weight_outlined),
         const SizedBox(height: 12),
-        infoCard(
-          'Target Weight',
-          '${widget.profile['targetWeight']} kg',
-          Icons.flag_outlined,
-        ),
+        infoCard('Target Weight', '${widget.profile['targetWeight']} kg',
+            Icons.flag_outlined),
         const SizedBox(height: 12),
-        infoCard(
-          'Fitness Goal',
-          widget.profile['goal'].toString(),
-          Icons.track_changes,
-        ),
+        infoCard('Fitness Goal', widget.profile['goal'].toString(),
+            Icons.track_changes),
         const SizedBox(height: 12),
-        infoCard(
-          'Activity Level',
-          widget.profile['activity'].toString(),
-          Icons.directions_walk,
-        ),
+        infoCard('Activity Level', widget.profile['activity'].toString(),
+            Icons.directions_walk),
       ],
     );
   }
 
+  // ----------------------------------------------------------
+  // PROFILE
+  // ----------------------------------------------------------
+
   Widget profilePage() {
+    final photoPath = widget.profile['photoPath']?.toString();
+    final hasPhoto =
+        photoPath != null && File(photoPath).existsSync();
+
     return ListView(
       padding: const EdgeInsets.all(22),
       children: [
@@ -1054,12 +1426,55 @@ class _HomeScreenState extends State<HomeScreen> {
             color: dark,
           ),
         ),
-        const SizedBox(height: 20),
-        const CircleAvatar(
-          radius: 38,
-          backgroundColor: lightGreen,
-          child: Icon(Icons.person, color: green, size: 42),
+        const SizedBox(height: 22),
+        Center(
+          child: Stack(
+            children: [
+              CircleAvatar(
+                radius: 52,
+                backgroundColor: lightGreen,
+                backgroundImage:
+                    hasPhoto ? FileImage(File(photoPath!)) : null,
+                child: !hasPhoto
+                    ? const Icon(Icons.person, color: green, size: 55)
+                    : null,
+              ),
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: Material(
+                  color: green,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    onPressed: chooseProfilePhoto,
+                    icon: const Icon(
+                      Icons.camera_alt,
+                      color: Colors.white,
+                      size: 19,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(height: 9),
+        Center(
+          child: TextButton(
+            onPressed: chooseProfilePhoto,
+            child: Text(hasPhoto ? 'Change photo' : 'Upload profile photo'),
+          ),
+        ),
+        if (hasPhoto)
+          Center(
+            child: TextButton(
+              onPressed: removeProfilePhoto,
+              child: const Text(
+                'Remove photo',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ),
         const SizedBox(height: 12),
         Center(
           child: Text(
@@ -1071,7 +1486,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 25),
+        const SizedBox(height: 24),
         profileItem('Age', '${widget.profile['age']} years'),
         profileItem('Gender', widget.profile['gender'].toString()),
         profileItem('Height', '${widget.profile['height']} cm'),
@@ -1083,7 +1498,7 @@ class _HomeScreenState extends State<HomeScreen> {
         profileItem('Allergies', widget.profile['allergies'].toString()),
         profileItem('Health Conditions', widget.profile['medical'].toString()),
         profileItem('Other Notes', widget.profile['notes'].toString()),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         ElevatedButton.icon(
           onPressed: () async {
             await Navigator.push(
@@ -1104,6 +1519,12 @@ class _HomeScreenState extends State<HomeScreen> {
             foregroundColor: Colors.white,
             padding: const EdgeInsets.all(15),
           ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: showPremium,
+          icon: const Icon(Icons.workspace_premium),
+          label: const Text('Explore CalSnap Premium'),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
@@ -1141,10 +1562,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget infoCard(String title, String value, IconData icon) {
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFEAF0EB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1180,10 +1602,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(color: Colors.grey),
-            ),
+            child: Text(title, style: const TextStyle(color: Colors.grey)),
           ),
           Flexible(
             child: Text(
@@ -1201,6 +1620,235 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// ------------------------------------------------------------
+// PREMIUM SUBSCRIPTION SCREEN
+// ------------------------------------------------------------
+
+class PremiumScreen extends StatefulWidget {
+  const PremiumScreen({super.key});
+
+  @override
+  State<PremiumScreen> createState() => _PremiumScreenState();
+}
+
+class _PremiumScreenState extends State<PremiumScreen> {
+  String selectedPlan = 'Annual';
+
+  @override
+  Widget build(BuildContext context) {
+    final annual = selectedPlan == 'Annual';
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0B1711),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0B1711),
+        foregroundColor: Colors.white,
+        title: const Text('CalSnap Premium'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF193C2D), Color(0xFF10271E)],
+                ),
+                borderRadius: BorderRadius.circular(27),
+                border: Border.all(color: const Color(0xFF315D47)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'CALSNAP PREMIUM',
+                    style: TextStyle(
+                      color: mint,
+                      letterSpacing: 2,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  const Text(
+                    'Your Nutrition.\nWithout Limits.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 31,
+                      height: 1.15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Unlock powerful tools for your health journey.',
+                    style: TextStyle(color: Colors.white70, fontSize: 15),
+                  ),
+                  const SizedBox(height: 27),
+                  premiumFeature('Unlimited AI food scans'),
+                  premiumFeature('Advanced macro tracking'),
+                  premiumFeature('Full meal history'),
+                  premiumFeature('Personalized nutrition tips'),
+                  premiumFeature('Detailed progress insights'),
+                  const SizedBox(height: 24),
+                  planTile(
+                    title: 'Annual Plan',
+                    price: '\$59.99',
+                    detail: '7-day free trial • Per year',
+                    selected: annual,
+                    onTap: () => setState(() => selectedPlan = 'Annual'),
+                  ),
+                  const SizedBox(height: 12),
+                  planTile(
+                    title: 'Monthly Plan',
+                    price: '\$9.99',
+                    detail: 'Flexible billing • Per month',
+                    selected: !annual,
+                    onTap: () => setState(() => selectedPlan = 'Monthly'),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 55,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Subscription checkout is not connected yet. '
+                              'Google Play Billing integration is required.',
+                            ),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: mint,
+                        foregroundColor: dark,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                      ),
+                      child: Text(
+                        annual ? 'Continue with Free Trial' : 'Choose Monthly Plan',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Secure checkout will be available after Google Play payment integration.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white60,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget premiumFeature(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle, color: mint, size: 21),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget planTile({
+    required String title,
+    required String price,
+    required String detail,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: selected
+              ? const Color(0xFF244734)
+              : const Color(0xFF15291D),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? mint : const Color(0xFF31503C),
+            width: selected ? 2.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              color: selected ? mint : Colors.white54,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    detail,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              price,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------
+// EDIT PROFILE
+// ------------------------------------------------------------
+
 class EditProfileScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
   final Function(Map<String, dynamic>) onSave;
@@ -1217,6 +1865,7 @@ class EditProfileScreen extends StatelessWidget {
       body: ProfileForm(
         existing: profile,
         onSave: (data) async {
+          data['photoPath'] = profile['photoPath'];
           await onSave(data);
           if (context.mounted) Navigator.pop(context);
         },
@@ -1224,3 +1873,4 @@ class EditProfileScreen extends StatelessWidget {
     );
   }
 }
+
