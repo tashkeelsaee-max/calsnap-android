@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'food_scanner_screen.dart';
 import 'barcode_scanner_screen.dart';
+import 'offline_food_screen.dart';
 
 const Color green = Color(0xFF16A477);
 const Color dark = Color(0xFF172B25);
@@ -249,14 +250,17 @@ class _ProfileFormState extends State<ProfileForm> {
       message('Please enter a valid age (13–120).');
       return;
     }
+
     if (heightValue == null || heightValue < 80 || heightValue > 250) {
       message('Please enter a valid height in cm.');
       return;
     }
+
     if (weightValue == null || weightValue < 20 || weightValue > 400) {
       message('Please enter a valid weight in kg.');
       return;
     }
+
     if (targetValue == null || targetValue < 20 || targetValue > 400) {
       message('Please enter a valid target weight in kg.');
       return;
@@ -563,6 +567,19 @@ class _HomeScreenState extends State<HomeScreen> {
     await addMealToDiary(result);
   }
 
+  // Third scanner: Offline Food Database.
+  Future<void> openOfflineFood() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const OfflineFoodScreen(),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+    await addMealToDiary(result);
+  }
+
   Future<void> deleteMeal(int index) async {
     setState(() => meals.removeAt(index));
     await saveMeals();
@@ -699,7 +716,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Text('kcal eaten', style: TextStyle(color: Colors.grey)),
+                  const Text(
+                    'kcal eaten',
+                    style: TextStyle(color: Colors.grey),
+                  ),
                   const Spacer(),
                   Text(
                     '${(dailyGoal - consumedCalories).clamp(0, dailyGoal)} left',
@@ -768,6 +788,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(color: Colors.white70),
               ),
               const SizedBox(height: 17),
+
+              // AI PHOTO SCANNER
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -782,12 +804,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+
+              // BARCODE SCANNER
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: openBarcodeScanner,
                   icon: const Icon(Icons.qr_code_scanner),
                   label: const Text('Scan Product Barcode'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white),
+                    padding: const EdgeInsets.all(14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // OFFLINE FOOD DATABASE
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: openOfflineFood,
+                  icon: const Icon(Icons.restaurant_menu),
+                  label: const Text('Offline Food Database'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white),
@@ -833,7 +873,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget historyPage() {
     if (diaryLoading) {
-      return const Center(child: CircularProgressIndicator(color: green));
+      return const Center(
+        child: CircularProgressIndicator(color: green),
+      );
     }
 
     if (meals.isEmpty) {
@@ -921,14 +963,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget progressPage() {
     final todayMeals = meals.where(isToday).toList();
+
     final protein = todayMeals.fold<double>(
       0,
       (sum, meal) => sum + decimal(meal['protein_g']),
     );
+
     final carbs = todayMeals.fold<double>(
       0,
       (sum, meal) => sum + decimal(meal['carbs_g']),
     );
+
     final fat = todayMeals.fold<double>(
       0,
       (sum, meal) => sum + decimal(meal['fat_g']),
