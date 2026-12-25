@@ -111,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget homePage() {
-    double progress = (consumedCalories / dailyGoal).clamp(0.0, 1.0);
+    double progress = (consumedCalories / dailyGoal).clamp(0.0, 1.0).toDouble();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 25),
