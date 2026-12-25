@@ -1,6 +1,10 @@
+
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'food_scanner_screen.dart';
 
 const Color green = Color(0xFF16A477);
 const Color dark = Color(0xFF172B25);
@@ -330,7 +334,6 @@ class _ProfileFormState extends State<ProfileForm> {
               style: TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 25),
-
             const Text(
               'PERSONAL INFORMATION',
               style: TextStyle(
@@ -339,7 +342,6 @@ class _ProfileFormState extends State<ProfileForm> {
               ),
             ),
             const SizedBox(height: 13),
-
             field('Full Name', name, required: true),
             field(
               'Age',
@@ -371,7 +373,6 @@ class _ProfileFormState extends State<ProfileForm> {
               keyboard: const TextInputType.numberWithOptions(decimal: true),
               required: true,
             ),
-
             const SizedBox(height: 12),
             const Text(
               'FITNESS DETAILS',
@@ -381,7 +382,6 @@ class _ProfileFormState extends State<ProfileForm> {
               ),
             ),
             const SizedBox(height: 13),
-
             dropdown(
               'Activity Level',
               activity,
@@ -416,7 +416,6 @@ class _ProfileFormState extends State<ProfileForm> {
               ],
               (v) => setState(() => diet = v),
             ),
-
             const SizedBox(height: 12),
             const Text(
               'HEALTH INFORMATION',
@@ -431,7 +430,6 @@ class _ProfileFormState extends State<ProfileForm> {
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
             const SizedBox(height: 13),
-
             field(
               'Food Allergies',
               allergies,
@@ -447,7 +445,6 @@ class _ProfileFormState extends State<ProfileForm> {
               otherNotes,
               hint: 'Optional',
             ),
-
             const SizedBox(height: 10),
             SizedBox(
               height: 54,
@@ -529,6 +526,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void message(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(text)),
+    );
+  }
+
+  Future<void> openScanner() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const FoodScannerScreen(),
+      ),
     );
   }
 
@@ -771,9 +777,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 17),
               ElevatedButton.icon(
-                onPressed: () => message(
-                  'Camera and AI food scanning will be connected next.',
-                ),
+                onPressed: openScanner,
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: const Text('Scan Food'),
                 style: ElevatedButton.styleFrom(
@@ -829,7 +833,10 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Icon(icon, color: green),
           const SizedBox(height: 10),
-          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+          Text(
+            title,
+            style: const TextStyle(color: Colors.grey, fontSize: 11),
+          ),
           const SizedBox(height: 4),
           Text(
             value,
@@ -882,17 +889,29 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 20),
-        infoCard('Current Weight', '${widget.profile['weight']} kg',
-            Icons.monitor_weight_outlined),
+        infoCard(
+          'Current Weight',
+          '${widget.profile['weight']} kg',
+          Icons.monitor_weight_outlined,
+        ),
         const SizedBox(height: 12),
-        infoCard('Target Weight', '${widget.profile['targetWeight']} kg',
-            Icons.flag_outlined),
+        infoCard(
+          'Target Weight',
+          '${widget.profile['targetWeight']} kg',
+          Icons.flag_outlined,
+        ),
         const SizedBox(height: 12),
-        infoCard('Fitness Goal', widget.profile['goal'],
-            Icons.track_changes),
+        infoCard(
+          'Fitness Goal',
+          widget.profile['goal'],
+          Icons.track_changes,
+        ),
         const SizedBox(height: 12),
-        infoCard('Activity Level', widget.profile['activity'],
-            Icons.directions_walk),
+        infoCard(
+          'Activity Level',
+          widget.profile['activity'],
+          Icons.directions_walk,
+        ),
       ],
     );
   }
@@ -1050,4 +1069,3 @@ class EditProfileScreen extends StatelessWidget {
     );
   }
 }
-
