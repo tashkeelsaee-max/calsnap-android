@@ -1,8 +1,9 @@
 
-import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:http/http.dart' as http;
 import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 const Color barcodeGreen = Color(0xFF16A477);
 const Color barcodeDark = Color(0xFF172B25);
@@ -19,104 +20,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   final MobileScannerController controller = MobileScannerController();
 
   bool loading = false;
-  bool found = false;
+  bool scanned = false;
   String error = '';
-  Map<String, dynamic>? product;
-
-  Future<void> lookupProduct(String barcode) async {
-    if (loading || found) return;
-
-    setState(() {
-      loading = true;
-      error = '';
-    });
-
-    await controller.stop();
-
-    try {
-      final url = Uri.parse(
-        'https://world.openfoodfacts.org/api/v2/product/$barcode.json',
-      );
-
-      final response = await http.get(
-        url,
-        headers: {'User-Agent': 'CalSnap/1.0'},
-      ).timeout(const Duration(seconds: 20));
-
-      if (response.statusCode != 200) {
-        throw Exception('Product database is unavailable.');
-      }
-
-      final data = jsonDecode(response.body);
-
-      if (data['status'] != 1 || data['product'] == null) {
-        throw Exception('Product not found. Try another barcode.');
-      }
-
-      final item = Map<String, dynamic>.from(data['product']);
-      final nutrients =
-          Map<String, dynamic>.from(item['nutriments'] ?? {});
-
-      if (!mounted) return;
-
-      setState(() {
-        product = {
-          'barcode': barcode,
-          'name': item['product_name'] ??
-              item['product_name_en'] ??
-              'Unknown Product',
-          'brand': item['brands'] ?? '',
-          'serving': item['serving_size'] ?? '100 g',
-          'calories': nutrients['energy-kcal_100g'] ??
-              nutrients['energy-kcal_value'] ??
-              0,
-          'protein': nutrients['proteins_100g'] ?? 0,
-          'carbs': nutrients['carbohydrates_100g'] ?? 0,
-          'fat': nutrients['fat_100g'] ?? 0,
-          'fiber': nutrients['fiber_100g'] ?? 0,
-        };
-        found = true;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        error = e.toString().replaceFirst('Exception: ', '');
-      });
-      await controller.start();
-    } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
-    }
-  }
-
-  void addToDiary() {
-    if (product == null) return;
-
-    final result = <String, dynamic>{
-      'food_name': product!['name'],
-      'calories_kcal': product!['calories'],
-      'protein_g': product!['protein'],
-      'carbs_g': product!['carbs'],
-      'fat_g': product!['fat'],
-      'fiber_g': product!['fiber'],
-      'portion': '100 g',
-      'source': 'barcode',
-      'barcode': product!['barcode'],
-      'logged_at': DateTime.now().toIso8601String(),
-    };
-
-    Navigator.pop(context, result);
-  }
-
-  Future<void> scanAgain() async {
-    setState(() {
-      found = false;
-      product = null;
-      error = '';
-    });
-    await controller.start();
-  }
 
   @override
   void dispose() {
@@ -124,51 +29,243 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     super.dispose();
   }
 
-  Widget nutritionTile(String title, dynamic value, String unit) {
-    final number = value is num
-        ? value.toDouble()
-        : double.tryParse(value.toString()) ?? 0;
+  Future<void> onDetect(BarcodeCapture capture) async {
+    if (scanned || loading) return;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Column(
-        children: [
-          Text(
-            number.toStringAsFixed(1),
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: barcodeDark,
+    final barcode = capture.barcodes.firstOrNull?.rawValue;
+
+    if (barcode == null || barcode.isEmpty) return;
+
+    setState(() {
+      scanned = true;
+      loading = true;
+      error = '';
+    });
+
+    await controller.stop();
+    await lookupProduct(barcode);
+  }
+
+  Future<void> lookupProduct(String barcode) async {
+    try {
+      final uri = Uri.parse(
+        'https://world.openfoodfacts.org/api/v2/product/'
+        '$barcode.json',
+      );
+
+      final response = await http.get(
+        uri,
+        headers: {
+          'User-Agent': 'CalSnap/1.0 (Android food tracking app)',
+        },
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.statusCode != 200) {
+        throw Exception('Product database is unavailable.');
+      }
+
+      final data = jsonDecode(response.body);
+      final status = data['status'];
+
+      if (status != 1 || data['product'] == null) {
+        throw Exception(
+          'Product not found. Try another barcode or enter food manually.',
+        );
+      }
+
+      final product = data['product'] as Map<String, dynamic>;
+      final nutriments =
+          product['nutriments'] as Map<String, dynamic>? ?? {};
+
+      final name = product['product_name']?.toString().trim();
+
+      if (name == null || name.isEmpty) {
+        throw Exception('Product name is not available.');
+      }
+
+      final calories = readNutrient(
+        nutriments,
+        ['energy-kcal_100g', 'energy-kcal_value'],
+      );
+
+      final protein = readNutrient(
+        nutriments,
+        ['proteins_100g', 'proteins_value'],
+      );
+
+      final carbs = readNutrient(
+        nutriments,
+        ['carbohydrates_100g', 'carbohydrates_value'],
+      );
+
+      final fat = readNutrient(
+        nutriments,
+        ['fat_100g', 'fat_value'],
+      );
+
+      if (!mounted) return;
+
+      setState(() => loading = false);
+
+      await showProductDetails(
+        barcode: barcode,
+        name: name,
+        brand: product['brands']?.toString() ?? '',
+        caloriesPer100g: calories,
+        proteinPer100g: protein,
+        carbsPer100g: carbs,
+        fatPer100g: fat,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+        error = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  double readNutrient(
+    Map<String, dynamic> nutrients,
+    List<String> keys,
+  ) {
+    for (final key in keys) {
+      final value = nutrients[key];
+
+      if (value is num) return value.toDouble();
+
+      if (value != null) {
+        final parsed = double.tryParse(value.toString());
+        if (parsed != null) return parsed;
+      }
+    }
+
+    return 0;
+  }
+
+  Future<void> showProductDetails({
+    required String barcode,
+    required String name,
+    required String brand,
+    required double caloriesPer100g,
+    required double proteinPer100g,
+    required double carbsPer100g,
+    required double fatPer100g,
+  }) async {
+    final servingController = TextEditingController(text: '100');
+
+    if (!mounted) return;
+
+    final grams = await showDialog<double>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Product Found'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              if (brand.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Text(
+                  brand,
+                  style: const TextStyle(color: Colors.grey),
+                ),
+              ],
+              const SizedBox(height: 18),
+              const Text('Nutrition values are per 100g.'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: servingController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Your serving size (grams)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
             ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            '$title ($unit)',
-            style: const TextStyle(color: Colors.grey),
-          ),
-        ],
-      ),
+            ElevatedButton(
+              onPressed: () {
+                final value = double.tryParse(
+                  servingController.text.trim(),
+                );
+
+                if (value == null || value <= 0 || value > 2000) {
+                  return;
+                }
+
+                Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Calculate'),
+            ),
+          ],
+        );
+      },
     );
+
+    servingController.dispose();
+
+    if (!mounted) return;
+
+    if (grams == null) {
+      resetScanner();
+      return;
+    }
+
+    final factor = grams / 100;
+
+    final result = <String, dynamic>{
+      'food_name': name,
+      'brand': brand,
+      'barcode': barcode,
+      'portion': '${grams.toStringAsFixed(0)} g',
+      'calories_kcal': (caloriesPer100g * factor).round(),
+      'protein_g': proteinPer100g * factor,
+      'carbs_g': carbsPer100g * factor,
+      'fat_g': fatPer100g * factor,
+      'fiber_g': 0,
+      'source': 'Open Food Facts',
+      'logged_at': DateTime.now().toIso8601String(),
+    };
+
+    Navigator.pop(context, result);
+  }
+
+  Future<void> resetScanner() async {
+    if (!mounted) return;
+
+    setState(() {
+      scanned = false;
+      loading = false;
+      error = '';
+    });
+
+    await controller.start();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAF8),
+      backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text(
-          'Barcode Scanner',
-          style: TextStyle(
-            color: barcodeDark,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: barcodeDark,
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: const Text('Barcode Scanner'),
         actions: [
           IconButton(
             onPressed: () => controller.toggleTorch(),
@@ -176,112 +273,66 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
+      body: Stack(
         children: [
-          if (!found) ...[
-            const Text(
-              'Scan Food Barcode',
-              style: TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
-                color: barcodeDark,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Place the product barcode inside the scanning frame.',
-              style: TextStyle(color: Colors.grey),
-            ),
-            const SizedBox(height: 20),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: SizedBox(
-                height: 320,
-                child: MobileScanner(
-                  controller: controller,
-                  onDetect: (capture) {
-                    final barcode = capture.barcodes.firstOrNull?.rawValue;
-                    if (barcode != null && barcode.isNotEmpty) {
-                      lookupProduct(barcode);
-                    }
-                  },
+          MobileScanner(
+            controller: controller,
+            onDetect: onDetect,
+          ),
+          Center(
+            child: Container(
+              width: 280,
+              height: 190,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: barcodeGreen,
+                  width: 3,
                 ),
+                borderRadius: BorderRadius.circular(18),
               ),
             ),
-            const SizedBox(height: 18),
-            if (loading)
-              const Center(
-                child: CircularProgressIndicator(color: barcodeGreen),
-              ),
-            if (error.isNotEmpty)
-              Text(
-                error,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.red),
-              ),
-          ] else ...[
-            const Icon(
-              Icons.check_circle,
-              color: barcodeGreen,
-              size: 55,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              product!['name'].toString(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: barcodeDark,
-              ),
-            ),
-            if (product!['brand'].toString().isNotEmpty)
-              Text(
-                product!['brand'].toString(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey),
-              ),
-            const SizedBox(height: 22),
-            const Text(
-              'Nutrition per 100 g',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: barcodeDark,
-              ),
-            ),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
+          ),
+          Positioned(
+            left: 25,
+            right: 25,
+            bottom: 55,
+            child: Column(
               children: [
-                nutritionTile('Calories', product!['calories'], 'kcal'),
-                nutritionTile('Protein', product!['protein'], 'g'),
-                nutritionTile('Carbs', product!['carbs'], 'g'),
-                nutritionTile('Fat', product!['fat'], 'g'),
+                if (loading)
+                  const CircularProgressIndicator(
+                    color: barcodeGreen,
+                  )
+                else if (error.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.black87,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      error,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: resetScanner,
+                    child: const Text('Scan Again'),
+                  ),
+                ] else
+                  const Text(
+                    'Place the product barcode inside the frame',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: addToDiary,
-              icon: const Icon(Icons.add),
-              label: const Text('Add to Food Diary'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: barcodeGreen,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.all(16),
-              ),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: scanAgain,
-              child: const Text('Scan Another Product'),
-            ),
-          ],
+          ),
         ],
       ),
     );
