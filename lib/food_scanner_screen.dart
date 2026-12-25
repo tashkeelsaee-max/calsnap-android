@@ -65,7 +65,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
 
       request.files.add(
         await http.MultipartFile.fromPath(
-          'file',
+          'image',
           selectedImage!.path,
         ),
       );
