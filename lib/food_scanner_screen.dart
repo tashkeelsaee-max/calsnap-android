@@ -35,7 +35,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
         maxWidth: 1600,
       );
 
-      if (image == null) return;
+      if (image == null || !mounted) return;
 
       setState(() {
         selectedImage = File(image.path);
@@ -43,6 +43,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
         error = '';
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => error = 'Unable to select image: $e');
     }
   }
@@ -107,6 +108,16 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
         setState(() => loading = false);
       }
     }
+  }
+
+  void addToDiary() {
+    if (nutrition == null) return;
+
+    final result = Map<String, dynamic>.from(nutrition!);
+
+    result['logged_at'] = DateTime.now().toIso8601String();
+
+    Navigator.pop(context, result);
   }
 
   Widget nutritionItem(String title, dynamic value, String unit) {
@@ -328,11 +339,30 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            Text(
+            const Text(
               'AI estimates are approximate and may vary with ingredients and portion size.',
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.grey,
                 fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 54,
+              child: ElevatedButton.icon(
+                onPressed: addToDiary,
+                icon: const Icon(Icons.add_circle_outline),
+                label: const Text(
+                  'Add to Food Diary',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: scannerGreen,
+                  foregroundColor: Colors.white,
+                ),
               ),
             ),
           ],
