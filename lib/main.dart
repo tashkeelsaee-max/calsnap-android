@@ -71,10 +71,7 @@ class _StartScreenState extends State<StartScreen> {
     await prefs.setString('calsnap_profile', jsonEncode(data));
 
     if (!mounted) return;
-
-    setState(() {
-      profile = data;
-    });
+    setState(() => profile = data);
   }
 
   Future<void> logout() async {
@@ -82,19 +79,14 @@ class _StartScreenState extends State<StartScreen> {
     await prefs.remove('calsnap_profile');
 
     if (!mounted) return;
-
-    setState(() {
-      profile = null;
-    });
+    setState(() => profile = null);
   }
 
   @override
   Widget build(BuildContext context) {
     if (loading) {
       return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: green),
-        ),
+        body: Center(child: CircularProgressIndicator(color: green)),
       );
     }
 
@@ -104,7 +96,6 @@ class _StartScreenState extends State<StartScreen> {
 
     return HomeScreen(
       profile: profile!,
-      onEdit: () {},
       onLogout: logout,
       onSaveProfile: saveProfile,
     );
@@ -141,13 +132,11 @@ class _ProfileFormState extends State<ProfileForm> {
   String activity = 'Moderately active';
   String goal = 'Maintain weight';
   String diet = 'Non-Vegetarian';
-
   bool saving = false;
 
   @override
   void initState() {
     super.initState();
-
     final p = widget.existing ?? {};
 
     name = TextEditingController(text: p['name'] ?? '');
@@ -178,6 +167,12 @@ class _ProfileFormState extends State<ProfileForm> {
     medical.dispose();
     otherNotes.dispose();
     super.dispose();
+  }
+
+  void message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
   }
 
   Widget field(
@@ -232,10 +227,7 @@ class _ProfileFormState extends State<ProfileForm> {
           ),
         ),
         items: options.map((item) {
-          return DropdownMenuItem(
-            value: item,
-            child: Text(item),
-          );
+          return DropdownMenuItem(value: item, child: Text(item));
         }).toList(),
         onChanged: (value) {
           if (value != null) onChanged(value);
@@ -256,17 +248,14 @@ class _ProfileFormState extends State<ProfileForm> {
       message('Please enter a valid age (13–120).');
       return;
     }
-
     if (heightValue == null || heightValue < 80 || heightValue > 250) {
       message('Please enter a valid height in cm.');
       return;
     }
-
     if (weightValue == null || weightValue < 20 || weightValue > 400) {
       message('Please enter a valid weight in kg.');
       return;
     }
-
     if (targetValue == null || targetValue < 20 || targetValue > 400) {
       message('Please enter a valid target weight in kg.');
       return;
@@ -291,14 +280,7 @@ class _ProfileFormState extends State<ProfileForm> {
 
     await widget.onSave(data);
 
-    if (!mounted) return;
-    setState(() => saving = false);
-  }
-
-  void message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
-    );
+    if (mounted) setState(() => saving = false);
   }
 
   @override
@@ -336,10 +318,7 @@ class _ProfileFormState extends State<ProfileForm> {
             const SizedBox(height: 25),
             const Text(
               'PERSONAL INFORMATION',
-              style: TextStyle(
-                color: green,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(color: green, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 13),
             field('Full Name', name, required: true),
@@ -376,10 +355,7 @@ class _ProfileFormState extends State<ProfileForm> {
             const SizedBox(height: 12),
             const Text(
               'FITNESS DETAILS',
-              style: TextStyle(
-                color: green,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(color: green, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 13),
             dropdown(
@@ -397,11 +373,7 @@ class _ProfileFormState extends State<ProfileForm> {
             dropdown(
               'Fitness Goal',
               goal,
-              [
-                'Lose weight',
-                'Maintain weight',
-                'Gain weight',
-              ],
+              ['Lose weight', 'Maintain weight', 'Gain weight'],
               (v) => setState(() => goal = v),
             ),
             dropdown(
@@ -419,10 +391,7 @@ class _ProfileFormState extends State<ProfileForm> {
             const SizedBox(height: 12),
             const Text(
               'HEALTH INFORMATION',
-              style: TextStyle(
-                color: green,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(color: green, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             const Text(
@@ -430,21 +399,9 @@ class _ProfileFormState extends State<ProfileForm> {
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
             const SizedBox(height: 13),
-            field(
-              'Food Allergies',
-              allergies,
-              hint: 'Example: Peanuts, milk',
-            ),
-            field(
-              'Medical Conditions',
-              medical,
-              hint: 'Optional',
-            ),
-            field(
-              'Other Health Notes',
-              otherNotes,
-              hint: 'Optional',
-            ),
+            field('Food Allergies', allergies, hint: 'Example: Peanuts, milk'),
+            field('Medical Conditions', medical, hint: 'Optional'),
+            field('Other Health Notes', otherNotes, hint: 'Optional'),
             const SizedBox(height: 10),
             SizedBox(
               height: 54,
@@ -480,14 +437,12 @@ class _ProfileFormState extends State<ProfileForm> {
 
 class HomeScreen extends StatefulWidget {
   final Map<String, dynamic> profile;
-  final VoidCallback onEdit;
   final VoidCallback onLogout;
   final Function(Map<String, dynamic>) onSaveProfile;
 
   const HomeScreen({
     super.key,
     required this.profile,
-    required this.onEdit,
     required this.onLogout,
     required this.onSaveProfile,
   });
@@ -498,7 +453,62 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int selectedTab = 0;
-  int consumedCalories = 0;
+  List<Map<String, dynamic>> meals = [];
+  bool diaryLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadMeals();
+  }
+
+  Future<void> loadMeals() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('calsnap_food_diary');
+
+    if (!mounted) return;
+
+    setState(() {
+      if (saved != null) {
+        final decoded = jsonDecode(saved) as List;
+        meals = decoded
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+      diaryLoading = false;
+    });
+  }
+
+  Future<void> saveMeals() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('calsnap_food_diary', jsonEncode(meals));
+  }
+
+  int number(dynamic value) {
+    if (value is num) return value.round();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  double decimal(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  bool isToday(Map<String, dynamic> meal) {
+    final date = DateTime.tryParse(meal['logged_at']?.toString() ?? '');
+    if (date == null) return false;
+
+    final now = DateTime.now();
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+  }
+
+  int get consumedCalories {
+    return meals
+        .where(isToday)
+        .fold(0, (sum, meal) => sum + number(meal['calories_kcal']));
+  }
 
   int get dailyGoal {
     final goal = widget.profile['goal'];
@@ -507,34 +517,43 @@ class _HomeScreenState extends State<HomeScreen> {
     return 2200;
   }
 
-  final categories = [
-    ['Fruits', '🍎'],
-    ['Salads', '🥗'],
-    ['Drinks', '🥤'],
-    ['Chocolate', '🍫'],
-    ['Fast Food', '🍔'],
-    ['Pizza', '🍕'],
-    ['Rice & Meals', '🍚'],
-    ['Healthy Bowls', '🥙'],
-    ['Noodles', '🍜'],
-    ['Sandwiches', '🥪'],
-    ['Breakfast', '🥞'],
-    ['Desserts', '🍰'],
-    ['Protein Foods', '🥚'],
-  ];
-
-  void message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
-    );
-  }
-
   Future<void> openScanner() async {
-    await Navigator.push(
+    final result = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
         builder: (_) => const FoodScannerScreen(),
       ),
+    );
+
+    if (result == null || !mounted) return;
+
+    final meal = Map<String, dynamic>.from(result);
+    meal['logged_at'] ??= DateTime.now().toIso8601String();
+
+    setState(() {
+      meals.insert(0, meal);
+    });
+
+    await saveMeals();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${meal['food_name'] ?? 'Food'} added to your diary!',
+        ),
+      ),
+    );
+  }
+
+  Future<void> deleteMeal(int index) async {
+    setState(() => meals.removeAt(index));
+    await saveMeals();
+  }
+
+  void message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
     );
   }
 
@@ -607,9 +626,9 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => message('No new notifications'),
               icon: const Icon(Icons.notifications_none),
             ),
-            CircleAvatar(
+            const CircleAvatar(
               backgroundColor: lightGreen,
-              child: const Icon(Icons.person, color: green),
+              child: Icon(Icons.person, color: green),
             ),
           ],
         ),
@@ -663,10 +682,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Text(
-                    'kcal eaten',
-                    style: TextStyle(color: Colors.grey),
-                  ),
+                  const Text('kcal eaten', style: TextStyle(color: Colors.grey)),
                   const Spacer(),
                   Text(
                     '${(dailyGoal - consumedCalories).clamp(0, dailyGoal)} left',
@@ -692,53 +708,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 'Daily goal: $dailyGoal kcal',
                 style: const TextStyle(color: Colors.grey),
               ),
+              if (diaryLoading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: LinearProgressIndicator(),
+                ),
             ],
-          ),
-        ),
-        const SizedBox(height: 25),
-        const Text(
-          'Explore Food',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: dark,
-          ),
-        ),
-        const SizedBox(height: 13),
-        SizedBox(
-          height: 105,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: categories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              return Container(
-                width: 88,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(17),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      categories[index][1],
-                      style: const TextStyle(fontSize: 28),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      categories[index][0],
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
           ),
         ),
         const SizedBox(height: 25),
@@ -821,62 +796,109 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget infoCard(String title, String value, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: green),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            style: const TextStyle(color: Colors.grey, fontSize: 11),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: dark,
-              fontSize: 16,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget historyPage() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.history, color: green, size: 55),
-          SizedBox(height: 12),
-          Text(
-            'Food History',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-              color: dark,
+    if (diaryLoading) {
+      return const Center(child: CircularProgressIndicator(color: green));
+    }
+
+    if (meals.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.history, color: green, size: 55),
+            SizedBox(height: 12),
+            Text(
+              'Food History',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: dark,
+              ),
             ),
+            SizedBox(height: 7),
+            Text(
+              'Your scanned meals will appear here.',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Food History',
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+            color: dark,
           ),
-          SizedBox(height: 7),
-          Text(
-            'Your scanned meals will appear here.',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${meals.length} saved meal(s)',
+          style: const TextStyle(color: Colors.grey),
+        ),
+        const SizedBox(height: 15),
+        ...List.generate(meals.length, (index) {
+          final meal = meals[index];
+          final date = DateTime.tryParse(
+            meal['logged_at']?.toString() ?? '',
+          );
+
+          return Card(
+            color: Colors.white,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: lightGreen,
+                child: Icon(Icons.restaurant, color: green),
+              ),
+              title: Text(
+                meal['food_name']?.toString() ?? 'Food',
+                style: const TextStyle(
+                  color: dark,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: Text(
+                '${number(meal['calories_kcal'])} kcal'
+                ' • P ${decimal(meal['protein_g']).toStringAsFixed(1)}g'
+                ' • C ${decimal(meal['carbs_g']).toStringAsFixed(1)}g'
+                ' • F ${decimal(meal['fat_g']).toStringAsFixed(1)}g'
+                '${date == null ? '' : '\n${date.toLocal()}'}',
+              ),
+              isThreeLine: true,
+              trailing: IconButton(
+                tooltip: 'Delete meal',
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                onPressed: () => deleteMeal(index),
+              ),
+            ),
+          );
+        }),
+      ],
     );
   }
 
   Widget progressPage() {
+    final todayMeals = meals.where(isToday).toList();
+    final protein = todayMeals.fold<double>(
+      0,
+      (sum, meal) => sum + decimal(meal['protein_g']),
+    );
+    final carbs = todayMeals.fold<double>(
+      0,
+      (sum, meal) => sum + decimal(meal['carbs_g']),
+    );
+    final fat = todayMeals.fold<double>(
+      0,
+      (sum, meal) => sum + decimal(meal['fat_g']),
+    );
+
     return ListView(
       padding: const EdgeInsets.all(22),
       children: [
@@ -889,6 +911,30 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 20),
+        infoCard(
+          'Calories Today',
+          '$consumedCalories kcal',
+          Icons.local_fire_department,
+        ),
+        const SizedBox(height: 12),
+        infoCard(
+          'Protein Today',
+          '${protein.toStringAsFixed(1)} g',
+          Icons.fitness_center,
+        ),
+        const SizedBox(height: 12),
+        infoCard(
+          'Carbs Today',
+          '${carbs.toStringAsFixed(1)} g',
+          Icons.grain,
+        ),
+        const SizedBox(height: 12),
+        infoCard(
+          'Fat Today',
+          '${fat.toStringAsFixed(1)} g',
+          Icons.water_drop_outlined,
+        ),
+        const SizedBox(height: 12),
         infoCard(
           'Current Weight',
           '${widget.profile['weight']} kg',
@@ -903,13 +949,13 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 12),
         infoCard(
           'Fitness Goal',
-          widget.profile['goal'],
+          widget.profile['goal'].toString(),
           Icons.track_changes,
         ),
         const SizedBox(height: 12),
         infoCard(
           'Activity Level',
-          widget.profile['activity'],
+          widget.profile['activity'].toString(),
           Icons.directions_walk,
         ),
       ],
@@ -937,7 +983,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 12),
         Center(
           child: Text(
-            widget.profile['name'],
+            widget.profile['name'].toString(),
             style: const TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.bold,
@@ -947,16 +993,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 25),
         profileItem('Age', '${widget.profile['age']} years'),
-        profileItem('Gender', widget.profile['gender']),
+        profileItem('Gender', widget.profile['gender'].toString()),
         profileItem('Height', '${widget.profile['height']} cm'),
         profileItem('Weight', '${widget.profile['weight']} kg'),
         profileItem('Target Weight', '${widget.profile['targetWeight']} kg'),
-        profileItem('Activity', widget.profile['activity']),
-        profileItem('Goal', widget.profile['goal']),
-        profileItem('Diet', widget.profile['diet']),
-        profileItem('Allergies', widget.profile['allergies']),
-        profileItem('Health Conditions', widget.profile['medical']),
-        profileItem('Other Notes', widget.profile['notes']),
+        profileItem('Activity', widget.profile['activity'].toString()),
+        profileItem('Goal', widget.profile['goal'].toString()),
+        profileItem('Diet', widget.profile['diet'].toString()),
+        profileItem('Allergies', widget.profile['allergies'].toString()),
+        profileItem('Health Conditions', widget.profile['medical'].toString()),
+        profileItem('Other Notes', widget.profile['notes'].toString()),
         const SizedBox(height: 20),
         ElevatedButton.icon(
           onPressed: () async {
@@ -969,7 +1015,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             );
-            setState(() {});
+            if (mounted) setState(() {});
           },
           icon: const Icon(Icons.edit),
           label: const Text('Edit Profile'),
@@ -984,19 +1030,20 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: () {
             showDialog(
               context: context,
-              builder: (context) => AlertDialog(
+              builder: (dialogContext) => AlertDialog(
                 title: const Text('Reset Profile?'),
                 content: const Text(
-                  'Your saved profile will be removed from this device.',
+                  'Your saved profile will be removed from this device. '
+                  'Your food diary will remain saved.',
                 ),
                 actions: [
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Navigator.pop(dialogContext),
                     child: const Text('Cancel'),
                   ),
                   TextButton(
                     onPressed: () {
-                      Navigator.pop(context);
+                      Navigator.pop(dialogContext);
                       widget.onLogout();
                     },
                     child: const Text('Reset'),
@@ -1009,6 +1056,36 @@ class _HomeScreenState extends State<HomeScreen> {
           label: const Text('Reset Profile'),
         ),
       ],
+    );
+  }
+
+  Widget infoCard(String title, String value, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: green),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(color: Colors.grey, fontSize: 11),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: dark,
+              fontSize: 16,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1061,9 +1138,7 @@ class EditProfileScreen extends StatelessWidget {
         existing: profile,
         onSave: (data) async {
           await onSave(data);
-          if (context.mounted) {
-            Navigator.pop(context);
-          }
+          if (context.mounted) Navigator.pop(context);
         },
       ),
     );
