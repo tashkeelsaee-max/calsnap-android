@@ -1,3 +1,4 @@
+
 name: calsnap
 description: CalSnap - Smart Food and Calorie Tracking App
 publish_to: 'none'
@@ -15,6 +16,7 @@ dependencies:
   shared_preferences: ^2.5.3
   image_picker: ^1.2.3
   http: ^1.7.0
+  mobile_scanner: ^7.5.1
 
 dev_dependencies:
   flutter_test:
@@ -24,4 +26,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
