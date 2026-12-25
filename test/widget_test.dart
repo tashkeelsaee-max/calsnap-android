@@ -15,10 +15,12 @@ void main() {
   ) async {
     await tester.pumpWidget(const CalSnapApp());
 
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Create Your Profile'), findsOneWidget);
-    expect(find.text('Save Profile & Continue'), findsOneWidget);
+    expect(find.text('Full Name'), findsOneWidget);
+    expect(find.text('PERSONAL INFORMATION'), findsOneWidget);
   });
 }
 
